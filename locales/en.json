@@ -53,6 +53,13 @@
     "admin_clear_owner": "Clear owner (put up for sale)",
     "admin_delete": "Delete store",
     "admin_delete_confirm": "Permanently delete %s? This cannot be undone.",
+    "admin_stock_prices": "Stock prices",
+    "admin_stock_prices_desc": "Set the wholesale cost owners pay to restock from the system",
+    "stock_price_label": "Wholesale: %s / unit",
+    "stock_price_default": "default",
+    "stock_price_none": "No items to price yet",
+    "stock_price_saved": "Stock price saved",
+    "restock_cost_desc": "Costs %s per unit",
 
     "placement_help": "**Placing gun store**  \n[E] Confirm   •   [← →] / [Scroll] Rotate   •   [BACKSPACE] Cancel",
     "placement_cancelled": "Placement cancelled",
@@ -70,6 +77,8 @@
     "input_server_id_desc": "The in-game ID of the player to give ownership to",
     "input_ped_model": "Ped model (optional)",
     "input_ped_model_desc": "Spawn an NPC as the store target. Leave blank for a point. Model names: docs.fivem.net/docs/game-references/ped-models",
+    "input_stock_price": "Wholesale price per unit",
+    "input_stock_price_desc": "What an owner pays to restock one of this item from the system",
 
     "store_created": "Store '%s' created!",
     "store_updated": "Store updated",

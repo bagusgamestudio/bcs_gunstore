@@ -4,7 +4,7 @@
 Config = {}
 
 -- Framework: 'auto' detects qbx / qb / esx automatically. Force one if needed.
-Config.framework = 'auto'           -- 'auto' | 'qbx' | 'qb' | 'esx'
+Config.framework = 'auto' -- 'auto' | 'qbx' | 'qb' | 'esx'
 
 -- Locale (must match a file in locales/, e.g. locales/en.json)
 Config.locale = 'en'
@@ -23,12 +23,12 @@ Config.withdrawAccount = 'bank'
 -- Use ox_target for the store interaction. If false (or ox_target is not
 -- running) a marker + keypress fallback is used instead.
 Config.useTarget = true
-Config.targetDistance = 2.0         -- ox_target interaction distance
+Config.targetDistance = 2.0 -- ox_target interaction distance
 
 -- Marker / keypress fallback (used when useTarget = false or ox_target missing)
-Config.markerDistance = 2.0         -- how close before the prompt shows
-Config.drawDistance = 25.0          -- how close before the marker renders
-Config.interactKey = 38             -- control id for "E"
+Config.markerDistance = 2.0 -- how close before the prompt shows
+Config.drawDistance = 25.0  -- how close before the marker renders
+Config.interactKey = 38     -- control id for "E"
 Config.marker = {
     type = 21,
     size = vec3(0.3, 0.3, 0.3),
@@ -44,10 +44,10 @@ Config.adminCommand = 'gunstore'
 Config.adminAce = 'bcs_gunstore.admin'
 
 -- ------------------------- Store defaults -----------------------------
-Config.defaultStorePrice = 50000    -- default purchase price when creating a store
-Config.maxStock = 10000             -- max stock an owner can set per item
-Config.maxItemPrice = 10000000      -- safety cap on item price
-Config.allowResale = false          -- if true, buying an owned store pays the previous owner
+Config.defaultStorePrice = 50000 -- default purchase price when creating a store
+Config.maxStock = 10000          -- max stock an owner can set per item
+Config.maxItemPrice = 10000000   -- safety cap on item price
+Config.allowResale = false       -- if true, buying an owned store pays the previous owner
 
 -- Owner can sell their store back to the system. Refund = store price * this
 -- percent (0.5 = 50% back). Paid to Config.purchaseAccount. Set to 0 to disable
@@ -62,7 +62,16 @@ Config.resellPercent = 0.5
 --   true            -> "easy mode": owners can set/restock stock numbers freely
 --                      from the system (no items consumed).
 -- Admins can always set stock freely regardless of this setting.
-Config.RestockFromSystem = false
+Config.RestockFromSystem = true
+
+-- When RestockFromSystem is on, owners PAY a wholesale "stock price" per unit
+-- when restocking from the system (so stock isn't free). Admins set these prices
+-- per item in /gunstore -> "Stock prices" (stored in the DB, shared by all stores).
+-- This default applies to any item that has no admin-set price yet. Admins always
+-- restock for free. Has no effect when RestockFromSystem = false (items pulled
+-- from the owner's own inventory instead).
+Config.defaultStockPrice = 100      -- fallback wholesale cost per unit
+Config.stockAccount = 'bank'        -- account owners pay restock costs from
 
 -- Internal ox_inventory shop id prefix (must be unique on your server)
 Config.shopPrefix = 'bcs_gunstore_'
@@ -76,7 +85,7 @@ Config.blip = {
 
 -- Optional ped spawned at each store (set ped_model per store, or a global default here).
 -- Leave nil to disable peds entirely.
-Config.defaultPed = nil             -- e.g. 's_m_y_ammucity_01'
+Config.defaultPed = nil -- e.g. 's_m_y_ammucity_01'
 
 -- Optional whitelist of items an owner is allowed to stock. nil = allow any
 -- valid ox_inventory item. Useful to lock a store to weapons/ammo only.

@@ -11,7 +11,7 @@ end
 function isPlayerAdmin(source)
     local Player = exports['qbx_core']:GetPlayer(source)
     if Player then
-        return IsPlayerAceAllowed(source, 'admin') or IsPlayerAceAllowed(source, 'god')
+        return false
     end
     return false
 end

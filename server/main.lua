@@ -10,7 +10,13 @@
 --    the store name and the blip.
 -- =====================================================================
 
-local Stores = {}   -- [id] = { ...store fields..., items = { [itemName] = {item, price, stock, metadata} } }
+local Stores = {}        -- [id] = { ...store fields..., items = { [itemName] = {item, price, stock, metadata} } }
+local StockPrices = {}   -- [itemName] = wholesale cost per unit (admin-set)
+
+-- Wholesale cost to restock one unit of an item from the system.
+local function stockPriceOf(itemName)
+    return StockPrices[itemName] or Config.defaultStockPrice or 0
+end
 
 -- --------------------------------------------------------------------
 --  Permissions
@@ -34,6 +40,16 @@ end
 -- supply real items from their inventory. Admins always can.
 local function canStockFreely(source)
     return Config.RestockFromSystem or hasAdmin(source)
+end
+
+-- Owners pay a wholesale cost for system stock; admins restock for free.
+-- Returns true if the units are paid for (or free), false if the player can't afford it.
+local function chargeForStock(source, itemName, units)
+    if hasAdmin(source) then return true end
+    local cost = stockPriceOf(itemName) * units
+    if cost <= 0 then return true end
+    if GetPlayerMoney(source, Config.stockAccount) < cost then return false end
+    return RemovePlayerMoney(source, cost, Config.stockAccount)
 end
 
 -- --------------------------------------------------------------------
@@ -126,6 +142,11 @@ CreateThread(function()
         end
     end
 
+    local prices = MySQL.query.await('SELECT * FROM bcs_gunstore_stock_prices') or {}
+    for _, row in ipairs(prices) do
+        StockPrices[row.item] = row.price
+    end
+
     for _, store in pairs(Stores) do
         registerStoreShop(store)
     end
@@ -209,6 +230,7 @@ lib.callback.register('bcs_gunstore:getManageData', function(source, storeId)
             label = (oxItem and oxItem.label) or item.item,
             price = item.price,
             stock = item.stock,
+            stockPrice = stockPriceOf(item.item),
         }
     end
     table.sort(items, function(a, b) return a.label < b.label end)
@@ -222,6 +244,7 @@ lib.callback.register('bcs_gunstore:getManageData', function(source, storeId)
         blip_color = store.blip_color,
         blip_scale = store.blip_scale,
         freeStock = canStockFreely(source),
+        payForStock = canStockFreely(source) and not hasAdmin(source),
         isOwner = isOwner(source, store),
         canSell = Config.allowOwnerSell and isOwner(source, store) or false,
         resellValue = math.floor((store.price or 0) * (Config.resellPercent or 0)),
@@ -368,6 +391,13 @@ lib.callback.register('bcs_gunstore:setItem', function(source, storeId, itemName
     -- they must add stock through restock (which pulls from their inventory).
     if not canStockFreely(source) then
         stock = existing and existing.stock or 0
+    else
+        -- Setting a higher stock number is system stock: owner pays for the
+        -- added units (admins are free).
+        local delta = stock - (existing and existing.stock or 0)
+        if delta > 0 and not chargeForStock(source, itemName, delta) then
+            return false, locale('not_enough_money')
+        end
     end
 
     if existing then
@@ -408,6 +438,9 @@ lib.callback.register('bcs_gunstore:restockItem', function(source, storeId, item
         if not exports.ox_inventory:RemoveItem(source, itemName, addable) then
             return false, locale('error_generic')
         end
+    elseif not chargeForStock(source, itemName, addable) then
+        -- system stock: owner pays the wholesale price (admins are free)
+        return false, locale('not_enough_money')
     end
 
     item.stock = item.stock + addable
@@ -556,6 +589,57 @@ lib.callback.register('bcs_gunstore:deleteStore', function(source, storeId)
 
     syncRemove(storeId)
     return true, locale('store_deleted')
+end)
+
+-- --------------------------------------------------------------------
+--  Admin: global wholesale stock prices
+-- --------------------------------------------------------------------
+-- The full catalogue of items an admin may price: everything currently listed in
+-- any store, the starter stock, an allowedItems whitelist, plus anything already
+-- priced.
+lib.callback.register('bcs_gunstore:getStockPrices', function(source)
+    if not hasAdmin(source) then return nil end
+
+    local seen = {}
+    local function add(itemName)
+        if itemName and itemName ~= '' then seen[itemName] = true end
+    end
+
+    for _, store in pairs(Stores) do
+        for itemName in pairs(store.items) do add(itemName) end
+    end
+    for _, entry in ipairs(Config.starterStock or {}) do add(entry.item) end
+    for _, itemName in ipairs(Config.allowedItems or {}) do add(itemName) end
+    for itemName in pairs(StockPrices) do add(itemName) end
+
+    local list = {}
+    for itemName in pairs(seen) do
+        local oxItem = exports.ox_inventory:Items(itemName)
+        list[#list + 1] = {
+            item = itemName,
+            label = (oxItem and oxItem.label) or itemName,
+            price = stockPriceOf(itemName),
+            isSet = StockPrices[itemName] ~= nil,
+        }
+    end
+    table.sort(list, function(a, b) return a.label < b.label end)
+    return { default = Config.defaultStockPrice or 0, items = list }
+end)
+
+lib.callback.register('bcs_gunstore:setStockPrice', function(source, itemName, price)
+    if not hasAdmin(source) then return false, locale('no_permission') end
+
+    itemName = itemName and itemName:gsub('%s+', '')
+    if not itemName or itemName == '' then return false, locale('invalid_item') end
+    if not exports.ox_inventory:Items(itemName) then return false, locale('invalid_item') end
+
+    price = math.max(0, math.min(tonumber(price) or 0, Config.maxItemPrice))
+    StockPrices[itemName] = price
+
+    MySQL.prepare('INSERT INTO bcs_gunstore_stock_prices (item, price) VALUES (?, ?) ON DUPLICATE KEY UPDATE price = ?',
+        { itemName, price, price })
+
+    return true, locale('stock_price_saved')
 end)
 
 -- Used by the client editor to know if the player may open it.

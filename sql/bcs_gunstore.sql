@@ -35,6 +35,15 @@ CREATE TABLE IF NOT EXISTS `bcs_gunstore_items` (
         ON DELETE CASCADE ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
+-- Wholesale stock prices (admin-set, shared by every store). When an owner
+-- restocks from the system they pay this per unit. Items without a row here fall
+-- back to Config.defaultStockPrice.
+CREATE TABLE IF NOT EXISTS `bcs_gunstore_stock_prices` (
+    `item`  VARCHAR(64) NOT NULL,                         -- ox_inventory item / weapon name
+    `price` INT(11)     NOT NULL DEFAULT 0,               -- wholesale cost per unit
+    PRIMARY KEY (`item`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
 -- ------------------------------------------------------------
 --  Optional sample store (uncomment to insert a ready-to-use store).
 --  Stores are normally created in-game with the admin editor

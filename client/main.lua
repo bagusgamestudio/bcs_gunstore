@@ -79,9 +79,13 @@ local function previewPlacement(pedModel)
             SetEntityCoordsNoOffset(previewPed, coords.x, coords.y, coords.z, false, false, false)
             SetEntityHeading(previewPed, heading)
         else
-            DrawMarker(Config.marker.type, coords.x, coords.y, coords.z - 0.95, 0, 0, 0, 0, 0, 0,
+            local r = (Config.targetDistance or 1.0) * 2.0
+            -- ground cylinder = the interaction radius, plus a chevron above the hit
+            DrawMarker(1, coords.x, coords.y, coords.z - 0.95, 0, 0, 0, 0, 0, 0,
+                r, r, 1.0, 0, 200, 100, 120, false, false, 2, false, nil, nil, false)
+            DrawMarker(Config.marker.type, coords.x, coords.y, coords.z + 0.75, 0, 0, 0, 0, 0, 0,
                 Config.marker.size.x, Config.marker.size.y, Config.marker.size.z,
-                0, 200, 100, 150, false, false, 2, false, nil, nil, false)
+                0, 200, 100, 200, true, true, 2, false, nil, nil, false)
         end
 
         -- Rotate: arrow keys held, or mouse wheel stepped.
@@ -331,7 +335,10 @@ local function addItemFromInventory(storeId, freeStock)
     lib.showContext('bcs_gunstore_invpick')
 end
 
-local function itemActions(storeId, freeStock, item)
+local function itemActions(storeId, freeStock, item, payForStock)
+    local restockDesc = not freeStock and locale('restock_from_inv_desc')
+        or (payForStock and locale('restock_cost_desc', fmtMoney(item.stockPrice or 0)) or nil)
+
     lib.registerContext({
         id = 'bcs_gunstore_item',
         title = item.label or item.item,
@@ -339,9 +346,9 @@ local function itemActions(storeId, freeStock, item)
         options = {
             { title = locale('item_edit'),    description = ('%s | %s'):format(fmtMoney(item.price), locale('stock_label', item.stock)),
               icon = 'pen', onSelect = function() editItem(storeId, freeStock, item.item, item.label, item) end },
-            { title = locale('item_restock'), description = not freeStock and locale('restock_from_inv_desc') or nil, icon = 'boxes-stacked', onSelect = function()
+            { title = locale('item_restock'), description = restockDesc, icon = 'boxes-stacked', onSelect = function()
                 local input = lib.inputDialog(locale('item_restock'), {
-                    { type = 'number', label = locale('input_amount'), description = not freeStock and locale('restock_from_inv_desc') or nil, min = 1, required = true },
+                    { type = 'number', label = locale('input_amount'), description = restockDesc, min = 1, required = true },
                 })
                 if not input then return end
                 local ok, msg = lib.callback.await('bcs_gunstore:restockItem', false, storeId, item.item, input[1])
@@ -363,6 +370,7 @@ function OpenStockMenu(storeId)
     if not data then return notify(locale('no_permission'), 'error') end
 
     local freeStock = data.freeStock
+    local payForStock = data.payForStock
     local options = {
         { title = locale('manage_add_item'), description = locale('manage_add_item_desc'), icon = 'plus',
           onSelect = function() addItemFromInventory(storeId, freeStock) end },
@@ -371,7 +379,7 @@ function OpenStockMenu(storeId)
         options[#options + 1] = {
             title = item.label or item.item,
             description = ('%s | %s'):format(fmtMoney(item.price), locale('stock_label', item.stock)),
-            onSelect = function() itemActions(storeId, freeStock, item) end,
+            onSelect = function() itemActions(storeId, freeStock, item, payForStock) end,
         }
     end
 
@@ -533,6 +541,45 @@ local function startPlacement()
     notify(msg, ok and 'success' or 'error')
 end
 
+-- --------------------------------------------------------------------
+--  Admin: global wholesale stock prices
+-- --------------------------------------------------------------------
+local function openStockPriceMenu()
+    local data = lib.callback.await('bcs_gunstore:getStockPrices', false)
+    if not data then return notify(locale('no_permission'), 'error') end
+
+    local options = {}
+    for _, entry in ipairs(data.items) do
+        options[#options + 1] = {
+            title = entry.label,
+            description = locale('stock_price_label', fmtMoney(entry.price))
+                .. (entry.isSet and '' or (' • ' .. locale('stock_price_default'))),
+            icon = 'tag',
+            onSelect = function()
+                local input = lib.inputDialog(entry.label, {
+                    { type = 'number', label = locale('input_stock_price'), description = locale('input_stock_price_desc'),
+                      default = entry.price, min = 0, required = true },
+                })
+                if not input then return end
+                local ok, msg = lib.callback.await('bcs_gunstore:setStockPrice', false, entry.item, input[1])
+                notify(msg, ok and 'success' or 'error')
+                openStockPriceMenu()
+            end,
+        }
+    end
+    if #options == 0 then
+        options[1] = { title = locale('stock_price_none'), disabled = true }
+    end
+
+    lib.registerContext({
+        id = 'bcs_gunstore_stock_prices',
+        title = locale('admin_stock_prices'),
+        menu = 'bcs_gunstore_admin',
+        options = options,
+    })
+    lib.showContext('bcs_gunstore_stock_prices')
+end
+
 local function openAdminMenu()
     lib.registerContext({
         id = 'bcs_gunstore_admin',
@@ -540,6 +587,7 @@ local function openAdminMenu()
         options = {
             { title = locale('admin_create'), description = locale('admin_create_desc'), icon = 'plus', onSelect = startPlacement },
             { title = locale('admin_list_title'), description = locale('admin_list_desc'), icon = 'list', onSelect = openAdminList },
+            { title = locale('admin_stock_prices'), description = locale('admin_stock_prices_desc'), icon = 'tags', onSelect = openStockPriceMenu },
         },
     })
     lib.showContext('bcs_gunstore_admin')

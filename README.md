@@ -11,11 +11,23 @@ managed by their owners (stock, prices, name, blip).
   normal inventory shop window, with live stock counts.
 - 🏪 **Ownable** – any player can buy an unowned store; admins can also hand ownership
   to a player directly.
-- 🛠️ **In-game admin editor (CRUD)** – create stores with a placement tool, edit
-  settings/owner/blip, move them, or delete them.
+- 💸 **Sell back to the system** – owners can sell their store back for a configurable
+  percentage of its price (`Config.resellPercent`); it returns to the for-sale pool.
+- 🧍 **NPC or point target** – a store's target can be a spawned ped (any
+  [ped model](https://docs.fivem.net/docs/game-references/ped-models/)) or a plain
+  point. Set/clear the ped per store at any time.
+- 🎯 **Raycast placement preview** – placing or moving a store shows a live preview at
+  your crosshair: a transparent ghost ped (or a ground marker) you can **rotate**
+  (arrow keys / mouse wheel) and confirm with **E**.
+- 🛠️ **In-game admin editor (CRUD)** – create stores with the placement tool, edit
+  settings/owner/blip/ped, move them, or delete them.
+- 🏷️ **Dynamic wholesale stock prices** – when system restocking is on, owners *pay*
+  per unit to restock. Admins set a per-item wholesale price (stored in the DB, shared
+  by all stores) in `/gunstore`; unset items use `Config.defaultStockPrice`. Stops
+  owners restocking for free.
 - 💼 **In-game owner manager** – stock up, set per-item prices, restock, rename the
   store (the blip name follows the store name), change the blip color/sprite/scale,
-  and withdraw earnings.
+  withdraw earnings, and sell the store back.
 - 💰 **Revenue routing** – every sale credits the store's balance, which the owner
   withdraws. Stock is persisted to the database.
 - 🔌 **Framework bridge** – works on **Qbox (qbx)**, **QBCore (qb)** and **ESX**
@@ -49,10 +61,14 @@ managed by their owners (stock, prices, name, blip).
 
 ### Admins
 - Run **`/gunstore`** (command name is configurable) to open the admin menu.
-  - **Create a store** – enters placement mode. Walk to where you want the store and
-    press **E** to place (**Backspace** cancels), then fill in name / price / blip.
-  - **All gun stores** – pick any store to edit its settings, manage stock, move it to
-    your position, set/clear the owner, or delete it.
+  - **Create a store** – fill in name / price / blip / optional ped model, then place
+    it with the raycast preview: aim at the spot, **arrow keys** or **mouse wheel** to
+    rotate, **E** to confirm, **Backspace** to cancel.
+  - **All gun stores** – pick any store to edit its settings (incl. ped model), manage
+    stock, move it (same raycast preview), set/clear the owner, or delete it.
+  - **Stock prices** – set the per-item wholesale cost owners pay to restock from the
+    system. Saved to the DB and shared by every store; items with no price use
+    `Config.defaultStockPrice`. Admins always restock for free.
 - Admin status comes from the framework bridge (`isPlayerAdmin`) or the ACE
   permission `bcs_gunstore.admin` (configurable).
 
@@ -64,16 +80,24 @@ managed by their owners (stock, prices, name, blip).
 ### Owners
 - Approach your store and choose **Manage store**:
   - **Stock & prices** – **Add item** lets you pick a weapon/ammo from your own
-    inventory (no typing item names) and set its price. **Restock** then moves the
-    actual items out of your inventory into the store (see `Config.RestockFromSystem`).
+    inventory (no typing item names) and set its price. **Restock** behaviour depends on
+    `Config.RestockFromSystem`:
+    - `false` – moves the actual items out of your inventory into the store.
+    - `true` – pulls stock from the system, charging the admin-set wholesale price per
+      unit (paid from `Config.stockAccount`). The restock menu shows the per-unit cost.
+
     You can also reprice or remove items.
   - **Edit name & blip** – rename the store (blip name updates) and change the blip
     color/sprite/scale.
   - **Earnings** – withdraw the money your store has made.
+  - **Sell store to system** – give up ownership for a refund of
+    `Config.resellPercent` × the store price (hidden when `Config.allowOwnerSell` is
+    off). The store returns to the for-sale pool.
 
-> Store purchases and withdrawals use `Config.purchaseAccount` / `Config.withdrawAccount`
-> (default **bank**). Item purchases inside the shop use the ox_inventory `Config.currency`
-> item (default `money`).
+> Store purchases, sell-back refunds and withdrawals use `Config.purchaseAccount` /
+> `Config.withdrawAccount` (default **bank**); restock costs use `Config.stockAccount`.
+> Item purchases inside the shop use the ox_inventory `Config.currency` item
+> (default `money`).
 
 ## How the ox_inventory integration works
 
